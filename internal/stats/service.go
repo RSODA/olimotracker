@@ -123,7 +123,9 @@ func (s *service) AdjustStats(ctx context.Context, userID *uuid.UUID, oldDuratio
 		return err
 	}
 
-	diff := oldDuration - newDuration
+	s.l.Debug("duration stats", "new duration: ", newDuration, "oldDuration:", oldDuration)
+
+	diff := newDuration - oldDuration
 	newXp := stats.XP + diff
 
 	if newXp < 0 {

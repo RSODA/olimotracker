@@ -8,6 +8,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+//go:generate go run github.com/vektra/mockery/v3 --name Service
 type Service interface {
 	Register(ctx context.Context, req RegisterRequest) (string, error)
 	Login(ctx context.Context, req LoginRequest) (string, error)
