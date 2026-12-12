@@ -1,0 +1,35 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+cd /opt/olimotracker
+read -r request
+if [[ $request == check ]]; then
+  docker compose version
+  exit 0
+fi
+[[ $request =~ ^deploy\ ([0-9a-f]{40})$ ]] || exit 64
+export APP_TAG=${BASH_REMATCH[1]}
+exec 9>/run/olimo-deploy.lock
+flock -w 120 9
+docker compose pull app
+start() {
+  docker compose up -d --pull never app || return 1
+  for i in {1..30}; do
+    if [[ $(curl -s --max-time 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/user/me) == 401 ]]; then
+      echo "Olimo API ready ($APP_TAG)"
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+if start; then
+  echo "$APP_TAG" > current-tag
+else
+  if [[ -s current-tag ]]; then
+    APP_TAG=$(cat current-tag)
+    echo "Restoring previous application image"
+    start
+  fi
+  exit 1
+fi

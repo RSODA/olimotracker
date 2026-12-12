@@ -3,10 +3,30 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches: [main]
+  workflow_dispatch: # Test SSH only, without publishing or restarting containers.
+
+permissions:
+  contents: read
+
 env:
   IMAGE_NAME: ghcr.io/rsoda/olimotracker
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build -o "$RUNNER_TEMP/olimotracker" ./cmd/main
+
   build:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -24,22 +44,39 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/rsoda/olimotracker:latest
-            ghcr.io/rsoda/olimotracker:${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:latest
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
   deploy:
-    needs: build
+    needs: [check, build]
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      needs.check.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && needs.build.result == 'success'))
+    permissions: {}
+    concurrency:
+      group: olimo-production
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
-      - uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ secrets.HOST }}
-          username: ${{ secrets.USERNAME }}
-          key: ${{ secrets.SSH_KEY }}
-          port: ${{ secrets.PORT }}
-          script: |
-            cd /home/deploy/olimotracker
-            docker compose pull
-            docker compose up -d
-            docker cp .env olimotracker-app-1:/app/.env
+      - name: Deploy exact revision or check SSH
+        env:
+          SSH_KEY: ${{ secrets.OLIMO_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.OLIMO_KNOWN_HOSTS }}
+          SERVER: ${{ secrets.OLIMO_HOST }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$dir/key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$dir/hosts"
+          command=check
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            command="deploy $GITHUB_SHA"
+          fi
+          ssh -T -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/hosts" \
+            -i "$dir/key" "deploy@$SERVER" "$command"

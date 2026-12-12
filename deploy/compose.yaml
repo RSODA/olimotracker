@@ -1,0 +1,39 @@
+name: olimotracker
+services:
+  pg:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_USER:?}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?}
+      POSTGRES_DB: ${PG_DB:?}
+    command: ["postgres", "-c", "shared_buffers=24MB", "-c", "work_mem=1MB", "-c", "max_connections=25", "-c", "maintenance_work_mem=12MB"]
+    volumes:
+      - pgdata:/var/lib/postgresql
+    mem_limit: 160m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+    logging: &logs
+      driver: local
+      options: {max-size: "5m", max-file: "3"}
+  app:
+    image: ghcr.io/rsoda/olimotracker:${APP_TAG:?}
+    restart: unless-stopped
+    environment:
+      GOMEMLIMIT: 56MiB
+      GOMAXPROCS: "1"
+      GIN_MODE: release
+    volumes:
+      - ./.env:/app/.env:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    mem_limit: 96m
+    logging: *logs
+    depends_on:
+      pg:
+        condition: service_healthy
+volumes:
+  pgdata:

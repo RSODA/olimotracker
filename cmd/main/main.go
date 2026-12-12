@@ -55,7 +55,7 @@ func main() {
 	}
 	defer dbconn.Close()
 
-	log.Info("postgres connect", "dsn", cfg.Postgres.DSN())
+	log.Info("postgres connect")
 
 	database := db.NewDB(dbconn, log)
 	err = database.Ping(ctx)

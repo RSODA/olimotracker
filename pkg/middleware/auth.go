@@ -32,7 +32,7 @@ func (m *Middleware) AuthMiddleware() gin.HandlerFunc {
 		token := c.GetHeader("Authorization")
 		if token == "" {
 			c.JSON(401, gin.H{"error": "Authorization header is required"})
-			m.l.Error("Authorization header is required", "header", token)
+			m.l.Error("Authorization header is required")
 			c.Abort()
 			return
 		}
@@ -40,7 +40,7 @@ func (m *Middleware) AuthMiddleware() gin.HandlerFunc {
 		parts := strings.Split(token, " ")
 		if len(parts) != 2 {
 			c.JSON(401, gin.H{"error": "invalid authorization format"})
-			m.l.Error("invalid authorization format: ", "token", token)
+			m.l.Error("invalid authorization format: ")
 			c.Abort()
 			return
 		}
