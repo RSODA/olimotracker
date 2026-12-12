@@ -1,0 +1,14 @@
+server {
+    listen 80;
+    server_name olimo.lol;
+    root /var/www/olimo;
+    location ^~ /.well-known/acme-challenge/ { try_files $uri =404; }
+    location / { default_type text/plain; return 503 "Olimo is waiting for HTTPS.\n"; }
+}
+server {
+    listen 127.0.0.1:8081;
+    server_name olimo.lol;
+    root /var/www/olimo;
+    include /etc/nginx/snippets/olimo-api.conf;
+    location / { try_files $uri $uri/ /index.html; }
+}

@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+domain=olimo.lol
+cd /opt/olimotracker/nginx
+if ! test -s /etc/letsencrypt/live/olimo.lol/fullchain.pem; then
+  records=$(getent ahostsv4 "$domain" | awk '{print $1}' | sort -u) || exit 0
+  [[ "$records" == 170.168.76.206 ]] || exit 0
+  if getent ahostsv6 "$domain" | grep -qv '^::ffff:'; then exit 0; fi
+  certbot certonly --webroot -w /var/www/olimo --non-interactive --agree-tos --register-unsafely-without-email -d "$domain"
+fi
+site=/etc/nginx/sites-available/olimo.lol
+install -m644 olimo-https "$site"
+if ! nginx -t || ! systemctl reload nginx; then
+  install -m644 olimo-http "$site"
+  exit 1
+fi
+sleep 2
+curl -fsS --resolve olimo.lol:443:127.0.0.1 https://olimo.lol/ >/dev/null
+systemctl disable --now olimo-tls.timer

@@ -24,6 +24,8 @@ start() {
   return 1
 }
 if start; then
+  sed -i "/^APP_TAG=/d" .env
+  printf "APP_TAG=%s\n" "$APP_TAG" >> .env
   echo "$APP_TAG" > current-tag
 else
   if [[ -s current-tag ]]; then

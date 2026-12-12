@@ -1,0 +1,7 @@
+[Unit]
+Description=Enable Olimo HTTPS after DNS is ready
+After=network-online.target nginx.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/olimo-tls
+TimeoutStartSec=300

@@ -1,0 +1,8 @@
+[Unit]
+Description=Check Olimo DNS for initial certificate issuance
+[Timer]
+OnActiveSec=1min
+OnUnitInactiveSec=30min
+AccuracySec=30s
+[Install]
+WantedBy=timers.target
